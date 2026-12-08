@@ -106,6 +106,28 @@ RUN if [ ! -f "/build/web/index.html" ]; then \
 RUN sed -i '0,/servers: *\[/s|servers: *\[|servers: [ /* eaglercraft-docker home server */ { addr: (window.location.protocol === "https:" ? "wss://" : "ws://") + window.location.host + "/", name: "Home Server", hideAddr: true },|' /build/web/index.html && \
     grep -q 'eaglercraft-docker home server' /build/web/index.html || { echo "ERROR: could not inject server entry into index.html"; exit 1; }
 
+# Download the Eaglercraft 1.12.2 web client (served at /112/). 1.12.2 players join the
+# same 1.8.8 world via ViaVersion. Pinned to a tested commit of the community mirror
+# (the original PeytonPlayz595 repo was taken down).
+ARG CLIENT112_REPO=https://github.com/JessePinkman27/eaglercraft-1.12.2.git
+ARG CLIENT112_COMMIT=d9e759ec21fdb807742201b11de8835e34ccd48a
+RUN echo "=== Downloading Eaglercraft 1.12.2 web client (${CLIENT112_COMMIT}) ===" && \
+    mkdir -p /build/c112 && cd /build/c112 && \
+    git init -q && \
+    git remote add origin "${CLIENT112_REPO}" && \
+    git fetch -q --depth 1 --filter=blob:none origin "${CLIENT112_COMMIT}" && \
+    git sparse-checkout set web/js && \
+    git checkout -q FETCH_HEAD && \
+    mkdir -p /build/web112 && \
+    cp -r web/js/. /build/web112/ && \
+    rm -f /build/web112/classes.js.map && \
+    cd /build && rm -rf /build/c112 && \
+    [ -f /build/web112/classes.js ] || { echo "ERROR: 1.12 classes.js missing!"; exit 1; } && \
+    [ -f /build/web112/assets.epk ] || { echo "ERROR: 1.12 assets.epk missing!"; exit 1; } && \
+    sed -i 's|worldsDB: "worlds",|worldsDB: "worlds112", servers: [ /* eaglercraft-docker home server */ { addr: (window.location.protocol === "https:" ? "wss://" : "ws://") + window.location.host + "/", name: "Home Server", hideAddr: true } ],|' /build/web112/index.html && \
+    grep -q 'eaglercraft-docker home server' /build/web112/index.html || { echo "ERROR: could not inject server entry into 1.12 index.html"; exit 1; } && \
+    ls -la /build/web112/
+
 # ============================================================
 # Stage 2: Runtime container
 # ============================================================
@@ -197,8 +219,16 @@ RUN echo "=== Downloading PandaSpigot plugins ===" && \
     "https://maven.enginehub.org/repo/com/sk89q/worldguard/6.1/worldguard-6.1.jar" && \
     echo "WorldGuard downloaded: $(ls -lh $EAGLER_HOME/spigot/plugins/WorldGuard.jar | awk '{print $5}')"
 
-# Copy web client files from builder stage
+# Download ViaVersion: lets newer clients (e.g. Eaglercraft 1.12.2) join the 1.8.8 server
+ARG VIAVERSION_VERSION=5.12.3
+RUN echo "=== Downloading ViaVersion ${VIAVERSION_VERSION} ===" && \
+    curl -fSL -o $EAGLER_HOME/spigot/plugins/ViaVersion.jar \
+    "https://github.com/ViaVersion/ViaVersion/releases/download/${VIAVERSION_VERSION}/ViaVersion-${VIAVERSION_VERSION}.jar" && \
+    echo "ViaVersion downloaded: $(ls -lh $EAGLER_HOME/spigot/plugins/ViaVersion.jar | awk '{print $5}')"
+
+# Copy web client files from builder stage: 1.8 client at /, 1.12.2 client at /112/
 COPY --from=builder --chown=$EAGLER_USER:$EAGLER_USER /build/web $EAGLER_HOME/bungee/plugins/EaglerWeb/web/
+COPY --from=builder --chown=$EAGLER_USER:$EAGLER_USER /build/web112 $EAGLER_HOME/bungee/plugins/EaglerWeb/web/112/
 
 # Configure PandaSpigot server.properties
 RUN printf '%s\n' \

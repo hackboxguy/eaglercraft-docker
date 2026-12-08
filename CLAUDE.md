@@ -8,7 +8,8 @@ Minecraft 1.8.8 without accounts or installations. Designed for offline home/fam
 Single Docker container running 2 supervised services on 1 exposed port:
 ```
 Browser :8081 -> BungeeCord (EaglerWeb) -> EaglercraftX 1.8 Web Client
-Game    :8081 -> BungeeCord (EaglerXServer) -> PandaSpigot 1.8.8 :25565 (internal)
+Browser :8081/112/ -> BungeeCord (EaglerWeb) -> Eaglercraft 1.12.2 Web Client
+Game    :8081 -> BungeeCord (EaglerXServer) -> PandaSpigot 1.8.8 + ViaVersion :25565 (internal)
 ```
 
 ## Component Versions
@@ -21,6 +22,8 @@ Game    :8081 -> BungeeCord (EaglerXServer) -> PandaSpigot 1.8.8 :25565 (interna
 | EaglerXServer    | v1.1.1 (build arg `EAGLERXSERVER_VERSION`) | https://github.com/lax1dude/eaglerxserver/releases/download/v1.1.1/EaglerXServer.jar |
 | EaglerWeb        | v1.1.1 (same release)  | https://github.com/lax1dude/eaglerxserver/releases/download/v1.1.1/EaglerWeb.jar     |
 | Web Client       | EaglercraftX 1.8 u53 | GitHub mirrors with pre-built files (catfoolyou/EaglerX-Client etc.)                        |
+| Web Client 1.12  | Eaglercraft 1.12.2 u3 (build args `CLIENT112_REPO`/`CLIENT112_COMMIT`, pinned) | https://github.com/JessePinkman27/eaglercraft-1.12.2 (`web/js`) |
+| ViaVersion       | 5.12.3 (build arg `VIAVERSION_VERSION`) | https://github.com/ViaVersion/ViaVersion/releases |
 
 ## Port Mapping
 - **8081** (exposed): BungeeCord listener - serves both web client (HTTP) and game (WebSocket)
@@ -54,6 +57,7 @@ Game    :8081 -> BungeeCord (EaglerXServer) -> PandaSpigot 1.8.8 :25565 (interna
           assets.epk (~7MB)
           lang/
           favicon.png
+          112/                      Eaglercraft 1.12.2 client (classes.js ~60MB, assets.epk ~15MB)
   worlds/                   Persistent volume
   logs/                     Persistent volume
   scripts/
@@ -101,3 +105,8 @@ Supervisord manages 2 services:
 - "Could not load server icon: server-icon.png" at bungee startup is harmless (no 64x64 icon shipped).
 - The mirror's index.html ships with no servers; the builder stage injects a "Home Server" entry
   (address = ws(s):// + window.location.host) into `servers: [`. Build fails if the injection marker is missing.
+- 1.12.2 support = ViaVersion on PandaSpigot (newer client -> older server; ViaBackwards is NOT needed)
+  + the 1.12.2 client at /112/. Its index.html gets the Home Server entry and `worldsDB: "worlds112"`
+  so its singleplayer saves don't collide with the 1.8 client's in the same browser origin.
+- EaglerWeb indexes files at startup: files added to web/ at runtime 404 until bungee restarts.
+- EaglerWeb rate-limits bursts of HTTP requests (curl returns 000); pause between test requests.
