@@ -18,9 +18,9 @@ Game    :8081 -> BungeeCord (EaglerXServer) -> PandaSpigot 1.8.8 :25565 (interna
 | Java             | OpenJDK 17           | Ubuntu repos                                                                                |
 | PandaSpigot      | 1.8.8 (latest build) | https://downloads.hpfxd.com/v2/projects/pandaspigot/versions/1.8.8/builds/latest/downloads/paperclip |
 | BungeeCord       | Latest               | https://ci.md-5.net/job/BungeeCord/lastSuccessfulBuild/artifact/bootstrap/target/BungeeCord.jar |
-| EaglerXServer    | v1.0.8               | https://github.com/lax1dude/eaglerxserver/releases/download/v1.0.8/EaglerXServer.jar       |
-| EaglerWeb        | v1.0.8               | https://github.com/lax1dude/eaglerxserver/releases/download/v1.0.8/EaglerWeb.jar           |
-| Web Client       | EaglercraftX 1.8     | GitHub mirrors with pre-built files (catfoolyou/EaglerX-Client etc.)                        |
+| EaglerXServer    | v1.1.1 (build arg `EAGLERXSERVER_VERSION`) | https://github.com/lax1dude/eaglerxserver/releases/download/v1.1.1/EaglerXServer.jar |
+| EaglerWeb        | v1.1.1 (same release)  | https://github.com/lax1dude/eaglerxserver/releases/download/v1.1.1/EaglerWeb.jar     |
+| Web Client       | EaglercraftX 1.8 u53 | GitHub mirrors with pre-built files (catfoolyou/EaglerX-Client etc.)                        |
 
 ## Port Mapping
 - **8081** (exposed): BungeeCord listener - serves both web client (HTTP) and game (WebSocket)
@@ -91,3 +91,13 @@ curl -I http://localhost:8081                          # Test web client
 Supervisord manages 2 services:
 1. **spigot** (autostart=true) - `java -Xmx1024M -jar PandaSpigot.jar nogui`
 2. **bungee** (autostart=false) - `java -Xmx512M -jar BungeeCord.jar` (started after spigot is ready)
+
+## Upgrade Notes
+- On BungeeCord, EaglerXServer reads `.yml` config files (CONFIG.md upstream labels them `.cfg`).
+  On first start the plugin merges our minimal files with its full defaults ("Config file was updated").
+- Upgrade EaglerXServer/EaglerWeb with `docker build --build-arg EAGLERXSERVER_VERSION=vX.Y.Z .`
+- LuckPerms download URLs are build-numbered and old ones 404; get the current one from
+  https://metadata.luckperms.net/data/all (`downloads.bukkit`).
+- "Could not load server icon: server-icon.png" at bungee startup is harmless (no 64x64 icon shipped).
+- The mirror's index.html ships with no servers; the builder stage injects a "Home Server" entry
+  (address = ws(s):// + window.location.host) into `servers: [`. Build fails if the injection marker is missing.

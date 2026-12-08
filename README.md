@@ -151,7 +151,7 @@ The build process creates a container with:
 - **OpenJDK 17** runtime environment
 - **PandaSpigot 1.8.8** - High-performance Minecraft server (Paper fork)
 - **BungeeCord** - Proxy server with Eaglercraft plugins
-- **EaglerXServer v1.0.8** - Eaglercraft WebSocket protocol plugin
+- **EaglerXServer v1.1.1** - Eaglercraft WebSocket protocol plugin
 - **EaglerWeb** - Serves the web client via HTTP on the same port
 - **EaglercraftX 1.8 web client** - Browser-based game client
 - **Supervisord** for process management

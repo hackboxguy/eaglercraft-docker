@@ -82,7 +82,6 @@ RUN if [ ! -f "/build/web/index.html" ]; then \
             '    localesURI: "lang",' \
             '    worldsDB: "worlds",' \
             '    servers: [' \
-            '        { addr: window.location.hostname + ":8081", name: "Local Server", hideAddr: true }' \
             '    ],' \
             '    checkShaderGLErrors: false,' \
             '    enableDownloadOfflineButton: false,' \
@@ -101,6 +100,11 @@ RUN if [ ! -f "/build/web/index.html" ]; then \
             > /build/web/index.html; \
     fi && \
     echo "=== Web client preparation complete ==="
+
+# Pre-add this server to the client's Multiplayer list. The address is derived from
+# the page URL at runtime (ws:// or wss:// + host:port), so it works for any host/port mapping.
+RUN sed -i '0,/servers: *\[/s|servers: *\[|servers: [ /* eaglercraft-docker home server */ { addr: (window.location.protocol === "https:" ? "wss://" : "ws://") + window.location.host + "/", name: "Home Server", hideAddr: true },|' /build/web/index.html && \
+    grep -q 'eaglercraft-docker home server' /build/web/index.html || { echo "ERROR: could not inject server entry into index.html"; exit 1; }
 
 # ============================================================
 # Stage 2: Runtime container
@@ -155,12 +159,14 @@ RUN echo "=== Downloading BungeeCord ===" && \
     "https://ci.md-5.net/job/BungeeCord/lastSuccessfulBuild/artifact/bootstrap/target/BungeeCord.jar" && \
     echo "BungeeCord downloaded: $(ls -lh $EAGLER_HOME/bungee/BungeeCord.jar | awk '{print $5}')"
 
-# Download EaglerXServer v1.0.8 and EaglerWeb plugins
-RUN echo "=== Downloading EaglerXServer plugins ===" && \
+# Download EaglerXServer and EaglerWeb plugins
+# Override with: docker build --build-arg EAGLERXSERVER_VERSION=v1.x.y .
+ARG EAGLERXSERVER_VERSION=v1.1.1
+RUN echo "=== Downloading EaglerXServer plugins ${EAGLERXSERVER_VERSION} ===" && \
     curl -fSL -o $EAGLER_HOME/bungee/plugins/EaglercraftXServer.jar \
-    "https://github.com/lax1dude/eaglerxserver/releases/download/v1.0.8/EaglerXServer.jar" && \
+    "https://github.com/lax1dude/eaglerxserver/releases/download/${EAGLERXSERVER_VERSION}/EaglerXServer.jar" && \
     curl -fSL -o $EAGLER_HOME/bungee/plugins/EaglerWeb.jar \
-    "https://github.com/lax1dude/eaglerxserver/releases/download/v1.0.8/EaglerWeb.jar" && \
+    "https://github.com/lax1dude/eaglerxserver/releases/download/${EAGLERXSERVER_VERSION}/EaglerWeb.jar" && \
     echo "EaglerXServer downloaded: $(ls -lh $EAGLER_HOME/bungee/plugins/EaglercraftXServer.jar | awk '{print $5}')" && \
     echo "EaglerWeb downloaded: $(ls -lh $EAGLER_HOME/bungee/plugins/EaglerWeb.jar | awk '{print $5}')"
 
@@ -173,7 +179,7 @@ RUN echo "=== Downloading PandaSpigot plugins ===" && \
     "https://github.com/MilkBowl/Vault/releases/download/1.7.3/Vault.jar" && \
     echo "Vault downloaded: $(ls -lh $EAGLER_HOME/spigot/plugins/Vault.jar | awk '{print $5}')" && \
     curl -fSL -o $EAGLER_HOME/spigot/plugins/LuckPerms.jar \
-    "https://download.luckperms.net/1624/bukkit/loader/LuckPerms-Bukkit-5.5.36.jar" && \
+    "https://download.luckperms.net/1680/bukkit/loader/LuckPerms-Bukkit-5.5.93.jar" && \
     echo "LuckPerms downloaded: $(ls -lh $EAGLER_HOME/spigot/plugins/LuckPerms.jar | awk '{print $5}')" && \
     curl -fSL -o $EAGLER_HOME/spigot/plugins/EssentialsX.jar \
     "https://github.com/EssentialsX/Essentials/releases/download/2.19.7/EssentialsX-2.19.7.jar" && \
@@ -300,6 +306,8 @@ RUN printf '%s\n' \
     > $EAGLER_HOME/bungee/plugins/EaglercraftXServer/listeners.yml
 
 # Configure EaglerXServer settings.yml
+# The plugin merges these with its full defaults on first start.
+# http_websocket_max_frame_length: lowered from 131071 per v1.1.1 release notes (Netty OOM hardening)
 RUN printf '%s\n' \
     'enable_eaglercraft_protocol_v4: true' \
     'enable_eaglercraft_protocol_v3: true' \
@@ -314,6 +322,7 @@ RUN printf '%s\n' \
     'touch_controls_mode: "auto"' \
     'eagler_players_vanilla_skin: "lax1dude"' \
     'enable_voice_chat: false' \
+    'http_websocket_max_frame_length: 32768' \
     > $EAGLER_HOME/bungee/plugins/EaglercraftXServer/settings.yml
 
 # Configure EaglerWeb settings.json
