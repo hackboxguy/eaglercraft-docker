@@ -446,6 +446,27 @@ RUN printf '%s\n' \
     'stdout_logfile_backups=3' \
     > /etc/supervisor/conf.d/eaglercraft.conf
 
+# Console helper: send commands to the PandaSpigot console without a TTY (via supervisor XML-RPC).
+# Usage (as root): python3 /opt/eaglercraft/scripts/console.py "list" "say hello"
+RUN printf '%s\n' \
+    'import sys, xmlrpc.client' \
+    'from supervisor.xmlrpc import SupervisorTransport' \
+    'server = xmlrpc.client.ServerProxy("http://localhost", transport=SupervisorTransport(None, None, "unix:///var/run/supervisor.sock"))' \
+    'for cmd in sys.argv[1:]:' \
+    '    server.supervisor.sendProcessStdin("spigot", cmd + "\n")' \
+    > $EAGLER_HOME/scripts/console.py
+
+# Console commands applied on every start (after PandaSpigot is ready). LuckPerms/Essentials
+# data lives inside the container, so this keeps these settings across rebuilds.
+# One command per line; lines starting with # are ignored.
+RUN printf '%s\n' \
+    '# Let all players use per-player flight speed, time and weather (EssentialsX)' \
+    'lp group default permission set essentials.speed true' \
+    'lp group default permission set essentials.speed.fly true' \
+    'lp group default permission set essentials.ptime true' \
+    'lp group default permission set essentials.pweather true' \
+    > $EAGLER_HOME/scripts/startup-commands.txt
+
 # Create startup script
 RUN printf '%s\n' \
     '#!/bin/bash' \
@@ -469,6 +490,9 @@ RUN printf '%s\n' \
     'rm -f /opt/eaglercraft/worlds/world/session.lock' \
     'rm -f /opt/eaglercraft/worlds/world_nether/session.lock' \
     'rm -f /opt/eaglercraft/worlds/world_the_end/session.lock' \
+    '' \
+    'SPIGOT_LOG=/opt/eaglercraft/logs/spigot.log' \
+    'LOG_START=$(cat "$SPIGOT_LOG" 2>/dev/null | wc -l)' \
     '' \
     'supervisord -c /etc/supervisor/supervisord.conf &' \
     'SUPERVISOR_PID=$!' \
@@ -500,6 +524,18 @@ RUN printf '%s\n' \
     'echo "Starting BungeeCord proxy with EaglerXServer..."' \
     'supervisorctl start bungee' \
     'sleep 15' \
+    '' \
+    'echo "Waiting for PandaSpigot to finish loading before applying startup commands..."' \
+    'count=0' \
+    'until tail -n +$((LOG_START + 1)) "$SPIGOT_LOG" 2>/dev/null | grep -q "Done ("; do' \
+    '    sleep 2; count=$((count + 2))' \
+    '    if [ $count -ge 120 ]; then echo "[WARN] PandaSpigot not done after 120s, applying anyway"; break; fi' \
+    'done' \
+    'grep -v -e "^[[:space:]]*#" -e "^[[:space:]]*$" /opt/eaglercraft/scripts/startup-commands.txt | while IFS= read -r cmd; do' \
+    '    python3 /opt/eaglercraft/scripts/console.py "$cmd" || echo "[WARN] failed to send: $cmd"' \
+    '    sleep 0.5' \
+    'done' \
+    'echo "[OK] Startup commands applied (scripts/startup-commands.txt)"' \
     '' \
     'echo ""' \
     'echo "=== Service Status ==="' \

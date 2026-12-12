@@ -66,6 +66,8 @@ Game    :8081 -> BungeeCord (EaglerXServer) -> PandaSpigot 1.8.8 + ViaVersion :2
   scripts/
     start-services.sh
     health-check.sh
+    console.py                Send console commands (supervisor XML-RPC), run as root
+    startup-commands.txt      Console commands applied on every start (e.g. LuckPerms grants)
 ```
 
 ## Important Notes
@@ -116,5 +118,10 @@ Supervisord manages 2 services:
 - The WASM-GC 1.8 client at /wasm/ keeps `worldsDB: "worlds"`, so it shares singleplayer saves with
   the JS 1.8 client. Headless test (SwiftShader, same spot): JS 19 fps vs WASM 36 fps.
 - Op status lives in spigot/ops.json inside the container (not a volume): recreating the container drops it.
-- Send console commands without a TTY via supervisor XML-RPC:
-  `docker exec eaglercraftx-server python3 -c 'from supervisor.xmlrpc import SupervisorTransport; import xmlrpc.client; xmlrpc.client.ServerProxy("http://localhost", transport=SupervisorTransport(None, None, "unix:///var/run/supervisor.sock")).supervisor.sendProcessStdin("spigot", "list\n")'`
+- Send console commands: `docker exec eaglercraftx-server python3 /opt/eaglercraft/scripts/console.py "list"`
+  (output goes to logs/spigot.log).
+- LuckPerms data (H2) lives inside the container, not a volume. Permanent permission grants belong in
+  `scripts/startup-commands.txt` (Dockerfile), which start-services.sh sends after "Done (" appears
+  in the spigot log. LuckPerms `permission set` is idempotent ("already has ... set").
+- Only `op` a player while they are ONLINE: opping an offline name in offline mode resolves to the
+  Mojang account's UUID, not the player's offline UUID, so the op silently doesn't apply.
