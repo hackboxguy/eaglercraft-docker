@@ -27,6 +27,7 @@ services:
       - ./data/worlds:/opt/eaglercraft/worlds
       - ./data/logs:/opt/eaglercraft/logs
     restart: unless-stopped
+    stop_grace_period: 90s   # time for PandaSpigot to save worlds on "docker compose stop"
     healthcheck:
       test: ["CMD", "/opt/eaglercraft/scripts/health-check.sh"]
       interval: 30s

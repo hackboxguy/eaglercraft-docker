@@ -125,3 +125,9 @@ Supervisord manages 2 services:
   in the spigot log. LuckPerms `permission set` is idempotent ("already has ... set").
 - Only `op` a player while they are ONLINE: opping an offline name in offline mode resolves to the
   Mojang account's UUID, not the player's offline UUID, so the op silently doesn't apply.
+- Graceful shutdown: start-services.sh (PID 1) traps TERM/INT and stops bungee, then spigot (whose
+  shutdown hook saves worlds), then supervisord. Without the trap, PID 1 ignores SIGTERM and Docker
+  SIGKILLs after the grace period, losing everything since the last autosave. compose sets
+  `stop_grace_period: 90s`; supervisor `stopwaitsecs` is 60 (spigot) / 20 (bungee). Spigot's own
+  "Saving worlds" log lines are lost on SIGTERM (log4j shuts down first) but the save does happen:
+  verified with setblock -> docker stop -> restart -> testforblock (and docker kill as control).

@@ -427,6 +427,7 @@ RUN printf '%s\n' \
     'autorestart=true' \
     'startsecs=10' \
     'startretries=5' \
+    'stopwaitsecs=60' \
     'stdout_logfile=/opt/eaglercraft/logs/spigot.log' \
     'stderr_logfile=/opt/eaglercraft/logs/spigot.log' \
     'stdout_logfile_maxbytes=50MB' \
@@ -440,6 +441,7 @@ RUN printf '%s\n' \
     'autorestart=true' \
     'startsecs=5' \
     'startretries=3' \
+    'stopwaitsecs=20' \
     'stdout_logfile=/opt/eaglercraft/logs/bungee.log' \
     'stderr_logfile=/opt/eaglercraft/logs/bungee.log' \
     'stdout_logfile_maxbytes=50MB' \
@@ -496,6 +498,21 @@ RUN printf '%s\n' \
     '' \
     'supervisord -c /etc/supervisor/supervisord.conf &' \
     'SUPERVISOR_PID=$!' \
+    '' \
+    '# Graceful shutdown on "docker stop": this script is PID 1, so without a trap the' \
+    '# signal is ignored and Docker SIGKILLs everything after the grace period (no world save).' \
+    '# Stop the proxy first (players are disconnected cleanly), then PandaSpigot, whose' \
+    '# shutdown hook saves all worlds on SIGTERM.' \
+    'graceful_shutdown() {' \
+    '    echo "Shutdown requested: stopping BungeeCord, then saving and stopping PandaSpigot..."' \
+    '    supervisorctl stop bungee || true' \
+    '    supervisorctl stop spigot || true' \
+    '    kill -TERM "$SUPERVISOR_PID" 2>/dev/null || true' \
+    '    wait "$SUPERVISOR_PID" 2>/dev/null || true' \
+    '    echo "Shutdown complete."' \
+    '    exit 0' \
+    '}' \
+    'trap graceful_shutdown TERM INT' \
     '' \
     'echo "Starting PandaSpigot server..."' \
     'sleep 15' \
