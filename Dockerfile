@@ -128,6 +128,27 @@ RUN echo "=== Downloading Eaglercraft 1.12.2 web client (${CLIENT112_COMMIT}) ==
     grep -q 'eaglercraft-docker home server' /build/web112/index.html || { echo "ERROR: could not inject server entry into 1.12 index.html"; exit 1; } && \
     ls -la /build/web112/
 
+# Download the EaglercraftX 1.8 WASM-GC web client (served at /wasm/): same game as the
+# JS client at /, but faster in Chromium-based browsers (Chrome/Edge). Shares the
+# 1.8 client's singleplayer saves (worldsDB "worlds"). Pinned to a tested commit.
+ARG CLIENTWASM_REPO=https://github.com/catfoolyou/EaglerX-Client.git
+ARG CLIENTWASM_COMMIT=b06343fffb8fb34772c4873161a00beac87ca084
+RUN echo "=== Downloading EaglercraftX 1.8 WASM-GC web client (${CLIENTWASM_COMMIT}) ===" && \
+    mkdir -p /build/cwasm && cd /build/cwasm && \
+    git init -q && \
+    git remote add origin "${CLIENTWASM_REPO}" && \
+    git fetch -q --depth 1 --filter=blob:none origin "${CLIENTWASM_COMMIT}" && \
+    git sparse-checkout set web_wasm && \
+    git checkout -q FETCH_HEAD && \
+    mkdir -p /build/webwasm && \
+    cp -r web_wasm/. /build/webwasm/ && \
+    cd /build && rm -rf /build/cwasm && \
+    [ -f /build/webwasm/bootstrap.js ] || { echo "ERROR: WASM bootstrap.js missing!"; exit 1; } && \
+    [ -f /build/webwasm/assets.epw ] || { echo "ERROR: WASM assets.epw missing!"; exit 1; } && \
+    sed -i '0,/servers: *\[/s|servers: *\[|servers: [ /* eaglercraft-docker home server */ { addr: (window.location.protocol === "https:" ? "wss://" : "ws://") + window.location.host + "/", name: "Home Server", hideAddr: true },|' /build/webwasm/index.html && \
+    grep -q 'eaglercraft-docker home server' /build/webwasm/index.html || { echo "ERROR: could not inject server entry into WASM index.html"; exit 1; } && \
+    ls -la /build/webwasm/
+
 # ============================================================
 # Stage 2: Runtime container
 # ============================================================
@@ -226,8 +247,9 @@ RUN echo "=== Downloading ViaVersion ${VIAVERSION_VERSION} ===" && \
     "https://github.com/ViaVersion/ViaVersion/releases/download/${VIAVERSION_VERSION}/ViaVersion-${VIAVERSION_VERSION}.jar" && \
     echo "ViaVersion downloaded: $(ls -lh $EAGLER_HOME/spigot/plugins/ViaVersion.jar | awk '{print $5}')"
 
-# Copy web client files from builder stage: 1.8 client at /, 1.12.2 client at /112/
+# Copy web client files from builder stage: 1.8 client at /, 1.8 WASM-GC at /wasm/, 1.12.2 at /112/
 COPY --from=builder --chown=$EAGLER_USER:$EAGLER_USER /build/web $EAGLER_HOME/bungee/plugins/EaglerWeb/web/
+COPY --from=builder --chown=$EAGLER_USER:$EAGLER_USER /build/webwasm $EAGLER_HOME/bungee/plugins/EaglerWeb/web/wasm/
 COPY --from=builder --chown=$EAGLER_USER:$EAGLER_USER /build/web112 $EAGLER_HOME/bungee/plugins/EaglerWeb/web/112/
 
 # Configure PandaSpigot server.properties

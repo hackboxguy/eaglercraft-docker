@@ -99,6 +99,10 @@ Press `Ctrl+C` to stop following the logs (the server keeps running in the backg
 4. Click **Multiplayer** — the local server is already pre-configured in the list
 5. Click the server and **Join** — you're in!
 
+> **Want better FPS?** Open `http://YOUR_SERVER_IP:8081/wasm/` in Chrome or Edge. It's the same
+> 1.8 client compiled to WebAssembly (WASM-GC), roughly twice the frame rate in our testing, and it
+> shares singleplayer saves with the regular client.
+
 > **Want the 1.12.2 client?** Open `http://YOUR_SERVER_IP:8081/112/` instead. It joins the same
 > 1.8.8 world through ViaVersion, so 1.8 and 1.12.2 players can play together. The world content
 > stays 1.8 (no 1.9+ blocks or mobs), and the 1.12.2 client is heavier and self-described as
@@ -160,6 +164,7 @@ The build process creates a container with:
 - **EaglerXServer v1.1.1** - Eaglercraft WebSocket protocol plugin
 - **EaglerWeb** - Serves the web client via HTTP on the same port
 - **EaglercraftX 1.8 web client** (u53) - Browser-based game client, served at `/`
+- **EaglercraftX 1.8 WASM-GC web client** - Faster build of the same client, served at `/wasm/`
 - **Eaglercraft 1.12.2 web client** (u3) - Alternative client, served at `/112/`
 - **Supervisord** for process management
 

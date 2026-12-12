@@ -8,6 +8,7 @@ Minecraft 1.8.8 without accounts or installations. Designed for offline home/fam
 Single Docker container running 2 supervised services on 1 exposed port:
 ```
 Browser :8081 -> BungeeCord (EaglerWeb) -> EaglercraftX 1.8 Web Client
+Browser :8081/wasm/ -> BungeeCord (EaglerWeb) -> EaglercraftX 1.8 WASM-GC Web Client (faster, Chrome/Edge)
 Browser :8081/112/ -> BungeeCord (EaglerWeb) -> Eaglercraft 1.12.2 Web Client
 Game    :8081 -> BungeeCord (EaglerXServer) -> PandaSpigot 1.8.8 + ViaVersion :25565 (internal)
 ```
@@ -22,6 +23,7 @@ Game    :8081 -> BungeeCord (EaglerXServer) -> PandaSpigot 1.8.8 + ViaVersion :2
 | EaglerXServer    | v1.1.1 (build arg `EAGLERXSERVER_VERSION`) | https://github.com/lax1dude/eaglerxserver/releases/download/v1.1.1/EaglerXServer.jar |
 | EaglerWeb        | v1.1.1 (same release)  | https://github.com/lax1dude/eaglerxserver/releases/download/v1.1.1/EaglerWeb.jar     |
 | Web Client       | EaglercraftX 1.8 u53 | GitHub mirrors with pre-built files (catfoolyou/EaglerX-Client etc.)                        |
+| Web Client WASM  | EaglercraftX 1.8 WASM-GC (build args `CLIENTWASM_REPO`/`CLIENTWASM_COMMIT`, pinned) | https://github.com/catfoolyou/EaglerX-Client (`web_wasm`) |
 | Web Client 1.12  | Eaglercraft 1.12.2 u3 (build args `CLIENT112_REPO`/`CLIENT112_COMMIT`, pinned) | https://github.com/JessePinkman27/eaglercraft-1.12.2 (`web/js`) |
 | ViaVersion       | 5.12.3 (build arg `VIAVERSION_VERSION`) | https://github.com/ViaVersion/ViaVersion/releases |
 
@@ -57,6 +59,7 @@ Game    :8081 -> BungeeCord (EaglerXServer) -> PandaSpigot 1.8.8 + ViaVersion :2
           assets.epk (~7MB)
           lang/
           favicon.png
+          wasm/                     EaglercraftX 1.8 WASM-GC client (bootstrap.js, assets.epw ~11MB)
           112/                      Eaglercraft 1.12.2 client (classes.js ~60MB, assets.epk ~15MB)
   worlds/                   Persistent volume
   logs/                     Persistent volume
@@ -110,3 +113,8 @@ Supervisord manages 2 services:
   so its singleplayer saves don't collide with the 1.8 client's in the same browser origin.
 - EaglerWeb indexes files at startup: files added to web/ at runtime 404 until bungee restarts.
 - EaglerWeb rate-limits bursts of HTTP requests (curl returns 000); pause between test requests.
+- The WASM-GC 1.8 client at /wasm/ keeps `worldsDB: "worlds"`, so it shares singleplayer saves with
+  the JS 1.8 client. Headless test (SwiftShader, same spot): JS 19 fps vs WASM 36 fps.
+- Op status lives in spigot/ops.json inside the container (not a volume): recreating the container drops it.
+- Send console commands without a TTY via supervisor XML-RPC:
+  `docker exec eaglercraftx-server python3 -c 'from supervisor.xmlrpc import SupervisorTransport; import xmlrpc.client; xmlrpc.client.ServerProxy("http://localhost", transport=SupervisorTransport(None, None, "unix:///var/run/supervisor.sock")).supervisor.sendProcessStdin("spigot", "list\n")'`
