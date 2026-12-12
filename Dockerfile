@@ -241,7 +241,7 @@ RUN echo "=== Downloading PandaSpigot plugins ===" && \
     echo "WorldGuard downloaded: $(ls -lh $EAGLER_HOME/spigot/plugins/WorldGuard.jar | awk '{print $5}')"
 
 # Download ViaVersion: lets newer clients (e.g. Eaglercraft 1.12.2) join the 1.8.8 server
-ARG VIAVERSION_VERSION=5.12.3
+ARG VIAVERSION_VERSION=5.13.0
 RUN echo "=== Downloading ViaVersion ${VIAVERSION_VERSION} ===" && \
     curl -fSL -o $EAGLER_HOME/spigot/plugins/ViaVersion.jar \
     "https://github.com/ViaVersion/ViaVersion/releases/download/${VIAVERSION_VERSION}/ViaVersion-${VIAVERSION_VERSION}.jar" && \

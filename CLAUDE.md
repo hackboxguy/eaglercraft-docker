@@ -25,7 +25,7 @@ Game    :8081 -> BungeeCord (EaglerXServer) -> PandaSpigot 1.8.8 + ViaVersion :2
 | Web Client       | EaglercraftX 1.8 u53 | GitHub mirrors with pre-built files (catfoolyou/EaglerX-Client etc.)                        |
 | Web Client WASM  | EaglercraftX 1.8 WASM-GC (build args `CLIENTWASM_REPO`/`CLIENTWASM_COMMIT`, pinned) | https://github.com/catfoolyou/EaglerX-Client (`web_wasm`) |
 | Web Client 1.12  | Eaglercraft 1.12.2 u3 (build args `CLIENT112_REPO`/`CLIENT112_COMMIT`, pinned) | https://github.com/JessePinkman27/eaglercraft-1.12.2 (`web/js`) |
-| ViaVersion       | 5.12.3 (build arg `VIAVERSION_VERSION`) | https://github.com/ViaVersion/ViaVersion/releases |
+| ViaVersion       | 5.13.0 (build arg `VIAVERSION_VERSION`) | https://github.com/ViaVersion/ViaVersion/releases |
 
 ## Port Mapping
 - **8081** (exposed): BungeeCord listener - serves both web client (HTTP) and game (WebSocket)
